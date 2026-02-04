@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>A Tiny Riddle 💘</title>
+<style>
+  :root { --bg1:#fff0f6; --bg2:#ffd6e7; --card:#ffffffcc; --text:#1f1f1f; }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; min-height:100vh; display:grid; place-items:center;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    background: radial-gradient(circle at top, var(--bg1), var(--bg2));
+    color:var(--text); overflow:hidden;
+  }
+  .card{
+    width:min(620px,92vw);
+    padding:26px 20px;
+    border-radius:22px;
+    background:var(--card);
+    backdrop-filter: blur(8px);
+    box-shadow:0 18px 60px rgba(0,0,0,.14);
+    text-align:center;
+    position:relative;
+  }
+  h1{ margin:0 0 8px; font-size:28px; }
+  .sub{ margin:0 0 18px; opacity:.8; }
+  .stageTitle{ font-weight:800; margin:16px 0 6px; }
+  .prompt{ font-size:20px; line-height:1.25; margin:0 0 14px; }
+  .row{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+  input{
+    width:min(360px,86vw);
+    padding:12px 14px;
+    border-radius:14px;
+    border:1px solid rgba(0,0,0,.14);
+    font-size:16px;
+    outline:none;
+  }
+  input:focus{ border-color: rgba(255,59,122,.6); box-shadow:0 0 0 3px rgba(255,59,122,.18); }
+  button{
+    border:0; border-radius:999px; padding:12px 18px;
+    font-size:17px; cursor:pointer; user-select:none; touch-action:manipulation;
+    transition: transform .12s ease, filter .12s ease;
+  }
+  button:active{ transform: scale(.98); }
+  .primary{ background:#ff3b7a; color:#fff; box-shadow:0 10px 22px rgba(255,59,122,.25); }
+  .ghost{ background:#1f1f1f; color:#fff; }
+  .hint{ font-size:13px; opacity:.7; margin-top:10px; }
+  .toast{
+    margin-top:12px;
+    display:inline-block;
+    padding:10px 14px;
+    border-radius:14px;
+    background:#fff;
+    box-shadow:0 10px 24px rgba(0,0,0,.10);
+    font-weight:700;
+    opacity:0;
+    transform: translateY(6px);
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .toast.show{ opacity:1; transform: translateY(0); }
+  .overlay{
+    position:fixed; inset:0; display:none; place-items:center;
+    background:rgba(255,240,246,.68);
+    backdrop-filter: blur(6px);
+    z-index:999;
+  }
+  .overlay.show{ display:grid; }
+  .modal{
+    width:min(560px,90vw);
+    background:#fff;
+    padding:22px 18px;
+    border-radius:22px;
+    text-align:center;
+    box-shadow:0 18px 60px rgba(0,0,0,.20);
+  }
+  .modal h2{ margin:10px 0 8px; font-size:26px; }
+  .modal p{ margin:0 0 14px; font-size:18px; }
+  .pill{
+    display:inline-block;
+    padding:8px 14px;
+    border-radius:999px;
+    background:#fff0f6;
+    color:#c2185b;
+    font-weight:800;
+  }
+  .float{ position:fixed; pointer-events:none; font-size:20px; will-change:transform,opacity; z-index:998; }
+</style>
+</head>
+<body>
+
+<div class="card" id="card">
+  <h1>One Little Riddle 💘</h1>
+  <p class="sub">Solve it to unlock the final question.</p>
+
+  <div class="stageTitle" id="stageTitle">Riddle 1 of 3</div>
+  <p class="prompt" id="prompt"></p>
+
+  <div class="row" id="inputRow">
+    <input id="answer" autocomplete="off" placeholder="Type your answer…" />
+    <button class="primary" id="submit">Check</button>
+    <button class="ghost" id="skip" title="Okay okay, tiny hint">Hint</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div class="hint" id="hint"></div>
+
+  <div class="row" id="finalRow" style="display:none;">
+    <button class="primary" id="yesBtn">Yes 💖</button>
+    <button class="ghost" id="noBtn">No 🙃</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" aria-hidden="true">
+  <div class="modal">
+    <div style="font-size:42px;">🎉💘🎉</div>
+    <h2>YAY!!</h2>
+    <p>You just made my whole day 😌</p>
+    <div class="row" style="margin-top:14px;">
+      <button class="primary" id="restart">Play again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // IMPORTANT: "bug" appears exactly once (right here) and nowhere else.
+  const specialName = "bug";
+
+  const promptEl = document.getElementById("prompt");
+  const stageTitleEl = document.getElementById("stageTitle");
+  const answerEl = document.getElementById("answer");
+  const submitBtn = document.getElementById("submit");
+  const skipBtn = document.getElementById("skip");
+  const toast = document.getElementById("toast");
+  const hintEl = document.getElementById("hint");
+  const inputRow = document.getElementById("inputRow");
+  const finalRow = document.getElementById("finalRow");
+
+  const yesBtn = document.getElementById("yesBtn");
+  const noBtn = document.getElementById("noBtn");
+  const overlay = document.getElementById("overlay");
+  const restart = document.getElementById("restart");
+
+  let stage = 0;
+  let noCount = 0;
+
+  const stages = [
+    {
+      title: "Riddle 1 of 3",
+      prompt: "I’m not a number, but I can be counted. I’m not a clock, but I can be spent. What am I?",
+      answers: ["time"],
+      hint: "You never get it back."
+    },
+    {
+      title: "Riddle 2 of 3",
+      prompt: "I can fill a room but take up no space. I can be loud or quiet. What am I?",
+      answers: ["light"],
+      hint: "Turn me on with a switch."
+    },
+    {
+      title: "Riddle 3 of 3",
+      prompt: "I’m yours to give, but someone else can keep it forever. What am I?",
+      answers: ["promise", "your word", "word"],
+      hint: "It starts with trust."
+    }
+  ];
+
+  function normalize(s){
+    return (s || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function showToast(msg, ok=true){
+    toast.textContent = msg;
+    toast.style.border = ok ? "1px solid rgba(255,59,122,.25)" : "1px solid rgba(0,0,0,.12)";
+    toast.classList.add("show");
+    setTimeout(()=>toast.classList.remove("show"), 900);
+  }
+
+  function renderStage(){
+    const s = stages[stage];
+    stageTitleEl.textContent = s.title;
+    promptEl.textContent = s.prompt;
+    hintEl.textContent = "";
+    answerEl.value = "";
+    answerEl.focus();
+  }
+
+  function nextStage(){
+    stage++;
+    popHearts(10);
+    if(stage >= stages.length){
+      unlockFinal();
+    } else {
+      renderStage();
+    }
+  }
+
+  function unlockFinal(){
+    stageTitleEl.textContent = "Final Question 🔓";
+    promptEl.textContent = `Good jobbb pooks!! Last question, will you be my Valentine? 💕`;
+    inputRow.style.display = "none";
+    finalRow.style.display = "flex";
+    popHearts(16);
+  }
+
+  submitBtn.addEventListener("click", () => {
+    const s = stages[stage];
+    const a = normalize(answerEl.value);
+    if(!a){ showToast("Type something 😄", false); return; }
+
+    const ok = s.answers.some(x => a === normalize(x));
+    if(ok){
+      showToast("Correct! 💘");
+      nextStage();
+    } else {
+      showToast("Not quite… try again 😇", false);
+      popHearts(3);
+    }
+  });
+
+  answerEl.addEventListener("keydown", (e) => {
+    if(e.key === "Enter") submitBtn.click();
+  });
+
+  skipBtn.addEventListener("click", () => {
+    hintEl.textContent = "Hint: " + stages[stage].hint;
+    popHearts(4);
+  });
+
+  // Final buttons
+  function moveNoButton(){
+    const card = document.getElementById("card");
+    const rect = card.getBoundingClientRect();
+    const btnRect = noBtn.getBoundingClientRect();
+    const pad = 16;
+
+    const maxX = rect.width - btnRect.width - pad;
+    const maxY = rect.height - btnRect.height - pad;
+
+    const x = Math.max(pad, Math.random() * maxX);
+    const y = Math.max(pad, Math.random() * maxY);
+
+    noBtn.style.position = "absolute";
+    noBtn.style.left = x + "px";
+    noBtn.style.top = y + "px";
+  }
+
+  function updateYesButton(){
+    const scale = 1 + Math.min(noCount, 8) * 0.08;
+    yesBtn.style.transform = `scale(${scale})`;
+  }
+
+  function dodge(e){
+    e.preventDefault();
+    noCount++;
+    moveNoButton();
+    updateYesButton();
+    popHearts(3);
+  }
+
+  noBtn.addEventListener("mouseenter", dodge);
+  noBtn.addEventListener("touchstart", dodge, { passive:false });
+
+  function win(){
+    overlay.classList.add("show");
+    overlay.setAttribute("aria-hidden","false");
+    confettiHearts();
+  }
+
+  yesBtn.addEventListener("click", win);
+  yesBtn.addEventListener("touchstart", win, { passive:true });
+
+  restart.addEventListener("click", () => {
+    overlay.classList.remove("show");
+    overlay.setAttribute("aria-hidden","true");
+
+    // reset final button silliness
+    noCount = 0;
+    yesBtn.style.transform = "";
+    noBtn.style.position = "relative";
+    noBtn.style.left = "";
+    noBtn.style.top = "";
+
+    // reset game
+    stage = 0;
+    inputRow.style.display = "flex";
+    finalRow.style.display = "none";
+    renderStage();
+    popHearts(8);
+  });
+
+  // Hearts
+  function popHearts(count=6){
+    for(let i=0;i<count;i++){
+      const el = document.createElement("div");
+      el.className = "float";
+      el.textContent = Math.random() > 0.5 ? "💖" : "💘";
+
+      const startX = Math.random() * innerWidth;
+      const startY = innerHeight - 40 - Math.random()*70;
+      const drift = (Math.random() - 0.5) * 140;
+
+      el.style.transform = `translate(${startX}px, ${startY}px)`;
+      el.style.opacity = "1";
+      document.body.appendChild(el);
+
+      const duration = 900 + Math.random()*600;
+      const endY = startY - (240 + Math.random()*220);
+      const endX = startX + drift;
+      const start = performance.now();
+
+      (function anim(t){
+        const p = Math.min(1, (t - start) / duration);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const x = startX + (endX - startX) * ease;
+        const y = startY + (endY - startY) * ease;
+        el.style.transform = `translate(${x}px, ${y}px)`;
+        el.style.opacity = String(1 - p);
+        if(p < 1) requestAnimationFrame(anim);
+        else el.remove();
+      })(start);
+    }
+  }
+
+  function confettiHearts(){
+    let bursts = 0;
+    const t = setInterval(() => {
+      popHearts(18);
+      bursts++;
+      if(bursts >= 6) clearInterval(t);
+    }, 240);
+  }
+
+  // Start
+  renderStage();
+  setTimeout(()=>popHearts(10), 250);
+</script>
+</body>
+</html>
